@@ -81,14 +81,16 @@ Image subtitles are read with Windows' own OCR. Windows needs the OCR pack of th
 
 ### TranslateGemma: which model?
 
-*Automatic* picks the most accurate model that fits completely in your graphics card's memory. "(better)" and "(best)" are less compressed versions of the same model (Q6_K / Q8_0 instead of Q4_K_M): more accurate translations, larger downloads.
+*Automatic* picks the most accurate model that fits completely in your graphics card's memory. "light", "plus", "better" and "best" are more or less compressed versions of the same model (Q3_K_M, Q5_K_M, Q6_K, Q8_0; the plain name is Q4_K_M): less compression translates more accurately but is larger. A larger model with a bit more compression beats a smaller one, so 8 GB cards get 12B light instead of 4B. When the model only just fits, fewer lines are translated at the same time so that it stays completely on the GPU.
 
 | GPU memory | Automatic choice | Download |
 |---|---|---|
 | less than 6 GB / no GPU | TranslateGemma 4B | 2.5 GB |
-| 6 GB+ | TranslateGemma 4B (best) | 4.1 GB |
-| 10 GB+ | TranslateGemma 12B | 7.3 GB |
-| 13 GB+ | TranslateGemma 12B (better) | 9.7 GB |
+| 6 GB | TranslateGemma 4B (best) | 4.1 GB |
+| 8 GB | TranslateGemma 12B (light) | 6.0 GB |
+| 10 GB | TranslateGemma 12B | 7.3 GB |
+| 12 GB | TranslateGemma 12B (plus) | 8.5 GB |
+| 13–16 GB | TranslateGemma 12B (better) | 9.7 GB |
 | 18 GB+ | TranslateGemma 12B (best) | 12.5 GB |
 | 22 GB+ | TranslateGemma 27B | 16.5 GB |
 | 28 GB+ | TranslateGemma 27B (better) | 22.2 GB |

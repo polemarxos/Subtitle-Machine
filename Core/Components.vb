@@ -446,7 +446,9 @@ Public Class TranslateModelComponent
     Public Shared ReadOnly Sizes As (Tag As String, Download As String, Vram As String, Base As String, Quant As String)() = {
         ("4b", "2.5 GB", Loc.Tr("4+ GB VRAM or CPU"), "4b", "Q4_K_M"),
         ("4b-q8", "4.1 GB", "6+ GB VRAM", "4b", "Q8_0"),
+        ("12b-q3", "6.0 GB", "8+ GB VRAM", "12b", "Q3_K_M"),
         ("12b", "7.3 GB", "10+ GB VRAM", "12b", "Q4_K_M"),
+        ("12b-q5", "8.5 GB", "12+ GB VRAM", "12b", "Q5_K_M"),
         ("12b-q6", "9.7 GB", "13+ GB VRAM", "12b", "Q6_K"),
         ("12b-q8", "12.5 GB", "18+ GB VRAM", "12b", "Q8_0"),
         ("27b", "16.5 GB", "22+ GB VRAM", "27b", "Q4_K_M"),
@@ -460,13 +462,22 @@ Public Class TranslateModelComponent
         Return Sizes(0)
     End Function
 
-    ''' <summary>"TranslateGemma 12B", "TranslateGemma 12B (better)" (Q6), "TranslateGemma 12B (best)" (Q8)</summary>
+    ''' <summary>"TranslateGemma 12B (light)" Q3, "… 12B" Q4, "(plus)" Q5, "(better)" Q6, "(best)" Q8</summary>
     Public Shared Function Label(tag As String) As String
         Dim v = GetVariant(tag)
         Dim quality As String = Nothing
+        If v.Quant = "Q3_K_M" Then quality = Loc.Tr("light")
+        If v.Quant = "Q5_K_M" Then quality = Loc.Tr("plus")
         If v.Quant = "Q6_K" Then quality = Loc.Tr("better")
         If v.Quant = "Q8_0" Then quality = Loc.Tr("best")
         Return $"TranslateGemma {v.Base.ToUpperInvariant()}" & If(quality Is Nothing, "", $" ({quality})")
+    End Function
+
+    ''' <summary>Download size in GB ("8.5 GB" → 8.5).</summary>
+    Public Shared Function SizeGB(tag As String) As Double
+        Dim d As Double
+        Double.TryParse(GetVariant(tag).Download.Split(" "c)(0), Globalization.NumberStyles.Float, Globalization.CultureInfo.InvariantCulture, d)
+        Return d
     End Function
 
     Public Shared Function IsKnownTag(tag As String) As Boolean

@@ -1,7 +1,9 @@
 ''' <summary>Greek interface texts. Key = English text exactly as written in the code (with {0} placeholders).</summary>
 Friend NotInheritable Class GreekStrings
     Public Shared ReadOnly Map As New Dictionary(Of String, String)(StringComparer.Ordinal) From {
-        {"(better) and (best) are less compressed: more accurate, larger, need more GPU memory.", "Τα (καλύτερο) και (άριστο) είναι λιγότερο συμπιεσμένα: πιο ακριβή, μεγαλύτερα, χρειάζονται περισσότερη μνήμη κάρτας γραφικών."},
+        {"light", "ελαφρύ"},
+        {"plus", "plus"},
+        {"light / plus / better / best = more or less compressed versions: less compression is more accurate but larger.", "ελαφρύ / plus / καλύτερο / άριστο = εκδόσεις με περισσότερη ή λιγότερη συμπίεση: λιγότερη συμπίεση σημαίνει μεγαλύτερη ακρίβεια αλλά μεγαλύτερο αρχείο."},
         {"Automatic – {0} – {1}{2}", "Αυτόματα – {0} – {1}{2}"},
         {"{0} is not downloaded yet – it will be offered when you press Start.", "Το {0} δεν έχει κατέβει ακόμα – θα προταθεί όταν πατήσετε Έναρξη."},
         {"better", "καλύτερο"},

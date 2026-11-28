@@ -155,7 +155,15 @@ Public Class LlamaTranslator
 
     Public ReadOnly Property MaxParallel As Integer Implements ITranslator.MaxParallel
         Get
-            Return If(_settings.EffectiveGpuBackend() = "cpu", 2, 4)
+            If _settings.EffectiveGpuBackend() = "cpu" Then Return 2
+            ' Every parallel translation keeps its own working memory (about 0.6 GB for 12B):
+            ' fewer at once when the model only just fits, so it stays completely on the GPU.
+            Dim vram = HardwareInfo.Gpu.VramGB
+            If vram <= 0 Then Return 4
+            Dim spare = vram - TranslateModelComponent.SizeGB(_settings.EffectiveModelSize())
+            If spare < 3 Then Return 1
+            If spare < 4.5 Then Return 2
+            Return 4
         End Get
     End Property
 

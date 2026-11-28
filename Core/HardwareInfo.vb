@@ -42,17 +42,19 @@ Public Module HardwareInfo
     End Property
 
     ''' <summary>
-    ''' Best TranslateGemma variant that fits fully on this GPU (model + context + overhead):
-    ''' the largest size first, then the least compression that still fits.
+    ''' Best TranslateGemma variant that fits fully on this GPU (model + working memory + Windows):
+    ''' a larger model with a little more compression beats a smaller one (12B light on 8 GB > 4B best).
     ''' </summary>
     Public Function RecommendedTranslateSize() As String
         Dim gb = Gpu.VramGB
-        If gb >= 28 Then Return "27b-q6"
-        If gb >= VramFor27B Then Return "27b"
-        If gb >= 18 Then Return "12b-q8"
-        If gb >= 13 Then Return "12b-q6"
-        If gb >= VramFor12B Then Return "12b"
-        If gb >= 6 Then Return "4b-q8"
+        If gb >= 28 Then Return "27b-q6"        ' 22.2 GB
+        If gb >= VramFor27B Then Return "27b"   ' 16.5 GB
+        If gb >= 18 Then Return "12b-q8"        ' 12.5 GB
+        If gb >= 13 Then Return "12b-q6"        '  9.7 GB
+        If gb >= 11 Then Return "12b-q5"        '  8.5 GB – 12 GB cards
+        If gb >= 9.5 Then Return "12b"          '  7.3 GB – 10 GB cards
+        If gb >= 7.5 Then Return "12b-q3"       '  6.0 GB – 8 GB cards
+        If gb >= 5.5 Then Return "4b-q8"        '  4.1 GB – 6 GB cards
         Return "4b"
     End Function
 

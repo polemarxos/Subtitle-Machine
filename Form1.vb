@@ -96,7 +96,7 @@ Public Class Form1
             Loc.Tr("Unticked (normal): Movie.el.srt is left as it is and the file is skipped – fast, nothing is lost.") & vbCrLf &
             Loc.Tr("Ticked: everything is made again from the start and the old files are replaced.") & vbCrLf & vbCrLf &
             Loc.Tr("Tick it after changing the AI model, the glossary or the Whisper model, or when a result was bad."))
-        toolTip.SetToolTip(cmbModel, Loc.Tr("Google TranslateGemma, running locally with llama.cpp.") & vbCrLf & Loc.Tr("Automatic chooses the size that fits your graphics card.") & vbCrLf & Loc.Tr("(better) and (best) are less compressed: more accurate, larger, need more GPU memory.") & vbCrLf & Loc.Tr("✓ = already downloaded"))
+        toolTip.SetToolTip(cmbModel, Loc.Tr("Google TranslateGemma, running locally with llama.cpp.") & vbCrLf & Loc.Tr("Automatic chooses the size that fits your graphics card.") & vbCrLf & Loc.Tr("light / plus / better / best = more or less compressed versions: less compression is more accurate but larger.") & vbCrLf & Loc.Tr("✓ = already downloaded"))
         toolTip.SetToolTip(cmbSubSource, Loc.Tr("Embedded: use subtitles inside the video (text, or image subtitles read with OCR).") & vbCrLf &
                                          Loc.Tr("Audio: always create the subtitles from the speech with Whisper."))
         toolTip.SetToolTip(cmbMode, Loc.Tr("Only sync: add subtitle files (or the videos next to them) – their timing is matched to the speech of the video. Nothing is translated.") & vbCrLf &

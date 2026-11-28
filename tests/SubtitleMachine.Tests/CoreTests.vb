@@ -786,3 +786,15 @@ Public Class SentenceGroupTests
         Assert.Equal(3, SentenceGroups.SplitBack("ένα δύο τρία τέσσερα πέντε", {1, 1, 1}).Count)
     End Sub
 End Class
+
+Public Class ModelVariantTests
+    <Fact>
+    Public Sub Variants_HaveFileNamesAndLabels()
+        Assert.EndsWith("translategemma-12b-it.Q3_K_M.gguf", TranslateModelComponent.ModelPath("12b-q3"))
+        Assert.EndsWith("translategemma-12b-it.Q4_K_M.gguf", TranslateModelComponent.ModelPath("12b"))   ' same file as before 1.9
+        Assert.EndsWith("translategemma-12b-it.Q5_K_M.gguf", TranslateModelComponent.ModelPath("12b-q5"))
+        Assert.Equal("TranslateGemma 12B", TranslateModelComponent.Label("12b"))
+        Assert.Equal(8.5, TranslateModelComponent.SizeGB("12b-q5"))
+        Assert.True(TranslateModelComponent.Sizes.All(Function(v) TranslateModelComponent.SizeGB(v.Tag) > 0))
+    End Sub
+End Class
