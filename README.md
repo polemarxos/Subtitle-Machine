@@ -95,7 +95,7 @@ Image subtitles are read with Windows' own OCR. Windows needs the OCR pack of th
 | 22 GB+ | TranslateGemma 27B | 16.5 GB |
 | 28 GB+ | TranslateGemma 27B (better) | 22.2 GB |
 
-Installing a better version of the same size replaces the old file.
+When a new translation or Whisper model has been installed, the model used before is deleted automatically (any size or version), so only the models in use take up space.
 
 ## Settings (`config.json`)
 

@@ -798,3 +798,27 @@ Public Class ModelVariantTests
         Assert.True(TranslateModelComponent.Sizes.All(Function(v) TranslateModelComponent.SizeGB(v.Tag) > 0))
     End Sub
 End Class
+
+Public Class ModelCleanupTests
+    <Fact>
+    Public Sub OldModels_AreRemoved_CurrentAndOthersKept()
+        Dim dir = AppPaths.ModelsDir
+        Dim names = {"translategemma-4b-it.Q4_K_M.gguf", "translategemma-12b-it.Q4_K_M.gguf", "translategemma-12b-it.Q6_K.gguf",
+                     "ggml-small.bin", "ggml-large-v3-turbo.bin", "ggml-silero-v6.2.0.bin"}
+        For Each n In names : File.WriteAllText(Path.Combine(dir, n), "x") : Next
+        Try
+            ToolComponent.DeleteOldModels("translategemma-*.gguf", TranslateModelComponent.ModelPath("12b-q6"))
+            ToolComponent.DeleteOldModels("ggml-*.bin", Path.Combine(dir, "ggml-large-v3-turbo.bin"), Function(f) Path.GetFileName(f).StartsWith("ggml-silero-"))
+            Assert.False(File.Exists(Path.Combine(dir, "translategemma-4b-it.Q4_K_M.gguf")))
+            Assert.False(File.Exists(Path.Combine(dir, "translategemma-12b-it.Q4_K_M.gguf")))
+            Assert.True(File.Exists(Path.Combine(dir, "translategemma-12b-it.Q6_K.gguf")))
+            Assert.False(File.Exists(Path.Combine(dir, "ggml-small.bin")))
+            Assert.True(File.Exists(Path.Combine(dir, "ggml-large-v3-turbo.bin")))
+            Assert.True(File.Exists(Path.Combine(dir, "ggml-silero-v6.2.0.bin")))   ' voice detection is not a Whisper model
+        Finally
+            For Each n In names
+                Try : File.Delete(Path.Combine(dir, n)) : Catch : End Try
+            Next
+        End Try
+    End Sub
+End Class

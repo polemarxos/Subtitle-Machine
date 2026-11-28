@@ -118,6 +118,25 @@ Public MustInherit Class ToolComponent
     End Function
 
     ' ---- helpers ----
+    ''' <summary>
+    ''' Deletes the models in tools\models matching <paramref name="pattern"/> except <paramref name="keep"/>
+    ''' (and files <paramref name="exclude"/> says to keep). Called after a new model has been installed,
+    ''' so there is never a moment without a working model.
+    ''' </summary>
+    Friend Shared Sub DeleteOldModels(pattern As String, keep As String, Optional exclude As Func(Of String, Boolean) = Nothing)
+        For Each f In Directory.EnumerateFiles(AppPaths.ModelsDir, pattern).ToList()
+            If String.Equals(Path.GetFullPath(f), Path.GetFullPath(keep), StringComparison.OrdinalIgnoreCase) Then Continue For
+            If exclude IsNot Nothing AndAlso exclude(f) Then Continue For
+            Try
+                Dim gb = New FileInfo(f).Length / 1024.0 / 1024 / 1024
+                File.Delete(f)
+                Logger.Log($"Removed the model that is no longer used: {Path.GetFileName(f)} ({gb:0.0} GB)")
+            Catch ex As Exception
+                Logger.Log($"Could not remove {Path.GetFileName(f)}: {ex.Message}")
+            End Try
+        Next
+    End Sub
+
     Protected Shared Function FindFile(dir As String, ParamArray names As String()) As String
         If Not Directory.Exists(dir) Then Return Nothing
         For Each n In names
@@ -351,6 +370,8 @@ Public Class WhisperModelComponent
 
     Protected Overrides Function InstallFilesAsync(latest As RemoteVersion, downloaded As List(Of String), ct As CancellationToken) As Task
         File.Move(downloaded(0), ModelPath(Settings.WhisperModel), True)
+        ' Whisper models used before are not needed any more (the Silero voice-detection model is kept).
+        DeleteOldModels("ggml-*.bin", ModelPath(Settings.WhisperModel), Function(f) Path.GetFileName(f).StartsWith("ggml-silero-", StringComparison.OrdinalIgnoreCase))
         Return Task.CompletedTask
     End Function
 End Class
@@ -559,19 +580,8 @@ Public Class TranslateModelComponent
     Protected Overrides Function InstallFilesAsync(latest As RemoteVersion, downloaded As List(Of String), ct As CancellationToken) As Task
         LlamaServer.StopAll()
         File.Move(downloaded(0), LocalPath, True)
-        ' An upgrade of the same size (e.g. 12B standard → 12B high quality) replaces the old file.
-        Dim base = GetVariant(Size).Base
-        For Each other In Sizes.Where(Function(x) x.Base = base AndAlso x.Tag <> Size)
-            Dim old = ModelPath(other.Tag)
-            If File.Exists(old) Then
-                Try
-                    File.Delete(old)
-                    Logger.Log($"Removed the replaced model {Path.GetFileName(old)}")
-                Catch ex As Exception
-                    Logger.Log($"Could not remove {Path.GetFileName(old)}: {ex.Message}")
-                End Try
-            End If
-        Next
+        ' The model that was used before (any size or version) is not needed any more: free the space.
+        DeleteOldModels("translategemma-*.gguf", LocalPath)
         Return Task.CompletedTask
     End Function
 End Class
