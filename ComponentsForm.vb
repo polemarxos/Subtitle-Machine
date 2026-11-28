@@ -100,9 +100,9 @@ Public Class ComponentsForm
         Next
         y += 30
         AddRow(grp, Loc.Tr("Translation model:"), cmbSize, y)
-        cmbSize.Items.Add(New ComboItem("auto", Loc.Tr("Automatic – by GPU memory (→ {0})", HardwareInfo.RecommendedTranslateSize().ToUpperInvariant())))
+        cmbSize.Items.Add(New ComboItem("auto", Loc.Tr("Automatic – by GPU memory (→ {0})", TranslateModelComponent.Label(HardwareInfo.RecommendedTranslateSize()))))
         For Each m In TranslateModelComponent.Sizes
-            cmbSize.Items.Add(New ComboItem(m.Tag, Loc.Tr("TranslateGemma {0} – {1}, {2}", m.Tag.ToUpperInvariant(), m.Download, m.Vram)))
+            cmbSize.Items.Add(New ComboItem(m.Tag, $"{TranslateModelComponent.Label(m.Tag)} – {m.Download}, {m.Vram}"))
         Next
         y += 30
         AddRow(grp, Loc.Tr("GPU acceleration:"), cmbGpu, y)

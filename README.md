@@ -15,7 +15,8 @@ Everything it needs is **downloaded automatically from the official sources** an
 - Drag & drop files or whole folders; batch processing with per-file status
 - **Create from:** embedded subtitles (otherwise audio) · embedded only · **audio only**
 - **Several target languages in one run**
-- **Context-aware translation:** lines are translated in groups of 4, so names, gender and tone stay consistent. It falls back to line-by-line automatically.
+- **Whole sentences:** a sentence split over two or three subtitles ("I told him that…" / "…he should leave.") is translated as one sentence and split back over the same subtitles and times – correct word order and grammar instead of translated fragments
+- **Context-aware translation:** sentences are translated in groups of 8, with the 2 sentences before them as context, so names, gender, formal/informal "you" and tone stay consistent. It falls back to smaller groups and line-by-line automatically.
 - **Voice detection (Silero VAD):** Whisper skips silence, so fewer invented lines
 - **OCR** for PGS and VobSub image subtitles
 - **Readable output:** lines re-wrapped to a maximum length (default 42 characters), minimum display time of 1 second, no overlaps, very short lines merged
@@ -58,7 +59,7 @@ Each edition updates itself with the newest file of the same edition.
 | Whisper model (default `large-v3-turbo`) | [ggerganov/whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp) | 0.15–3.1 GB |
 | Silero VAD model | [ggml-org/whisper-vad](https://huggingface.co/ggml-org/whisper-vad) | 0.9 MB |
 | llama.cpp (CUDA / Vulkan / CPU build) | [ggml-org/llama.cpp releases](https://github.com/ggml-org/llama.cpp/releases) | 30–600 MB |
-| TranslateGemma 4B / 12B / 27B (GGUF Q4_K_M) | [mradermacher/translategemma-*-it-GGUF](https://huggingface.co/mradermacher/translategemma-12b-it-GGUF) (fallback: anilb/translategemma-gguf) | 2.5 / 7.3 / 16.5 GB |
+| TranslateGemma 4B / 12B / 27B (GGUF) | [mradermacher/translategemma-*-it-GGUF](https://huggingface.co/mradermacher/translategemma-12b-it-GGUF) (fallback: anilb/translategemma-gguf) | see below |
 
 Downloads resume after interruptions and are verified with SHA-256.
 If the newest whisper.cpp / llama.cpp release has no Windows build, the newest release that has one is used.
@@ -77,6 +78,22 @@ You can always choose manually. A model larger than your VRAM still works; part 
 ### OCR languages
 
 Image subtitles are read with Windows' own OCR. Windows needs the OCR pack of the subtitle language. If it is missing, the app tells you: add the language in *Settings › Time & language › Language & region* with *Optical character recognition* ticked.
+
+### TranslateGemma: which model?
+
+*Automatic* picks the most accurate model that fits completely in your graphics card's memory. "(better)" and "(best)" are less compressed versions of the same model (Q6_K / Q8_0 instead of Q4_K_M): more accurate translations, larger downloads.
+
+| GPU memory | Automatic choice | Download |
+|---|---|---|
+| less than 6 GB / no GPU | TranslateGemma 4B | 2.5 GB |
+| 6 GB+ | TranslateGemma 4B (best) | 4.1 GB |
+| 10 GB+ | TranslateGemma 12B | 7.3 GB |
+| 13 GB+ | TranslateGemma 12B (better) | 9.7 GB |
+| 18 GB+ | TranslateGemma 12B (best) | 12.5 GB |
+| 22 GB+ | TranslateGemma 27B | 16.5 GB |
+| 28 GB+ | TranslateGemma 27B (better) | 22.2 GB |
+
+Installing a better version of the same size replaces the old file.
 
 ## Settings (`config.json`)
 

@@ -149,7 +149,7 @@ Public Class LlamaTranslator
 
     Public ReadOnly Property DisplayName As String Implements ITranslator.DisplayName
         Get
-            Return $"TranslateGemma {_settings.EffectiveModelSize().ToUpperInvariant()} ({_settings.EffectiveGpuBackend().ToUpperInvariant()})"
+            Return $"{TranslateModelComponent.Label(_settings.EffectiveModelSize())} ({_settings.EffectiveGpuBackend().ToUpperInvariant()})"
         End Get
     End Property
 
@@ -165,7 +165,7 @@ Public Class LlamaTranslator
         Dim exe = LlamaEngineComponent.FindExe()
         If exe Is Nothing Then Throw New Exception(Loc.Tr("llama.cpp is not installed. Open 'Components' and install it."))
         Dim model = New TranslateModelComponent(_settings).LocalPath
-        If Not File.Exists(model) Then Throw New Exception(Loc.Tr("TranslateGemma {0} is not downloaded. Open 'Components'.", _settings.EffectiveModelSize().ToUpperInvariant()))
+        If Not File.Exists(model) Then Throw New Exception(Loc.Tr("{0} is not downloaded. Open Components & settings.", TranslateModelComponent.Label(_settings.EffectiveModelSize())))
 
         Dim port = LlamaServer.GetFreePort()
         _baseUrl = $"http://127.0.0.1:{port}"
@@ -245,7 +245,7 @@ Public Class LlamaTranslator
 
     ''' <summary>Transformer layers of Gemma 3 4B / 12B / 27B.</summary>
     Private Function TotalLayers() As Integer
-        Select Case _settings.EffectiveModelSize()
+        Select Case TranslateModelComponent.GetVariant(_settings.EffectiveModelSize()).Base
             Case "27b" : Return 62
             Case "12b" : Return 48
             Case Else : Return 34

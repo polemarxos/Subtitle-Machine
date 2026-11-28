@@ -438,11 +438,40 @@ End Class
 Public Class TranslateModelComponent
     Inherits ToolComponent
 
-    Public Shared ReadOnly Sizes As (Tag As String, Download As String, Vram As String)() = {
-        ("4b", "2.5 GB", Loc.Tr("4+ GB VRAM or CPU")),
-        ("12b", "7.3 GB", "10+ GB VRAM"),
-        ("27b", "16.5 GB", "22+ GB VRAM")
+    ''' <summary>
+    ''' TranslateGemma variants: size (4B / 12B / 27B) × compression. Q4_K_M is the standard compression;
+    ''' Q6_K / Q8_0 are less compressed and translate more accurately but need more memory.
+    ''' The tags without a suffix ("4b", "12b", "27b") are the Q4_K_M files of earlier versions.
+    ''' </summary>
+    Public Shared ReadOnly Sizes As (Tag As String, Download As String, Vram As String, Base As String, Quant As String)() = {
+        ("4b", "2.5 GB", Loc.Tr("4+ GB VRAM or CPU"), "4b", "Q4_K_M"),
+        ("4b-q8", "4.1 GB", "6+ GB VRAM", "4b", "Q8_0"),
+        ("12b", "7.3 GB", "10+ GB VRAM", "12b", "Q4_K_M"),
+        ("12b-q6", "9.7 GB", "13+ GB VRAM", "12b", "Q6_K"),
+        ("12b-q8", "12.5 GB", "18+ GB VRAM", "12b", "Q8_0"),
+        ("27b", "16.5 GB", "22+ GB VRAM", "27b", "Q4_K_M"),
+        ("27b-q6", "22.2 GB", "28+ GB VRAM", "27b", "Q6_K")
     }
+
+    Public Shared Function GetVariant(tag As String) As (Tag As String, Download As String, Vram As String, Base As String, Quant As String)
+        For Each v In Sizes
+            If v.Tag = tag Then Return v
+        Next
+        Return Sizes(0)
+    End Function
+
+    ''' <summary>"TranslateGemma 12B", "TranslateGemma 12B (better)" (Q6), "TranslateGemma 12B (best)" (Q8)</summary>
+    Public Shared Function Label(tag As String) As String
+        Dim v = GetVariant(tag)
+        Dim quality As String = Nothing
+        If v.Quant = "Q6_K" Then quality = Loc.Tr("better")
+        If v.Quant = "Q8_0" Then quality = Loc.Tr("best")
+        Return $"TranslateGemma {v.Base.ToUpperInvariant()}" & If(quality Is Nothing, "", $" ({quality})")
+    End Function
+
+    Public Shared Function IsKnownTag(tag As String) As Boolean
+        Return Sizes.Any(Function(v) v.Tag = tag)
+    End Function
 
     Public Sub New(s As AppSettings)
         MyBase.New(s)
@@ -454,8 +483,9 @@ Public Class TranslateModelComponent
         End Get
     End Property
 
-    Public Shared Function ModelPath(size As String) As String
-        Return Path.Combine(AppPaths.ModelsDir, $"translategemma-{size}-it.Q4_K_M.gguf")
+    Public Shared Function ModelPath(tag As String) As String
+        Dim v = GetVariant(tag)
+        Return Path.Combine(AppPaths.ModelsDir, $"translategemma-{v.Base}-it.{v.Quant}.gguf")
     End Function
 
     Public ReadOnly Property LocalPath As String
@@ -471,7 +501,7 @@ Public Class TranslateModelComponent
     End Property
     Public Overrides ReadOnly Property DisplayName As String
         Get
-            Return Loc.Tr("TranslateGemma {0} (AI translation model)", Size.ToUpperInvariant())
+            Return Loc.Tr("{0} (AI translation model)", Label(Size))
         End Get
     End Property
     Public Overrides ReadOnly Property Source As String = "huggingface.co (GGUF of google/translategemma)"
@@ -485,23 +515,26 @@ Public Class TranslateModelComponent
         Return If(VersionStore.GetVersion(Id), "installed")
     End Function
 
-    ''' <summary>Repos tried in order; the first one with a matching Q4_K_M GGUF wins.</summary>
+    ''' <summary>Repos tried in order; the first one with a matching GGUF wins.</summary>
     Private Function CandidateRepos() As String()
+        Dim b = GetVariant(Size).Base
         Return {
-            $"mradermacher/translategemma-{Size}-it-GGUF",
+            $"mradermacher/translategemma-{b}-it-GGUF",
             "anilb/translategemma-gguf",
-            $"bartowski/google_translategemma-{Size}-it-GGUF"
+            $"bartowski/google_translategemma-{b}-it-GGUF"
         }
     End Function
 
     Public Overrides Async Function GetLatestAsync(ct As CancellationToken) As Task(Of RemoteVersion)
+        Dim v = GetVariant(Size)
+        Dim quant = v.Quant.ToLowerInvariant()
         For Each repo In CandidateRepos()
             Dim files = Await WebHelper.ListHuggingFaceFilesAsync(repo, ct)
             If files Is Nothing Then Continue For
             Dim hit = files.FirstOrDefault(Function(f)
                                                Dim n = f.Name.ToLowerInvariant()
-                                               Return n.EndsWith(".gguf") AndAlso Not n.Contains("mmproj") AndAlso n.Contains("q4_k_m") AndAlso
-                                                      (n.Contains("-" & Size & "-") OrElse n.Contains("_" & Size & "-"))
+                                               Return n.EndsWith(".gguf") AndAlso Not n.Contains("mmproj") AndAlso n.Contains(quant) AndAlso
+                                                      (n.Contains("-" & v.Base & "-") OrElse n.Contains("_" & v.Base & "-"))
                                            End Function)
             If hit Is Nothing Then Continue For
             ' Version = the file's SHA-256: a re-upload of the model on Hugging Face shows up as an update.
@@ -509,12 +542,25 @@ Public Class TranslateModelComponent
             rv.Files.Add(New RemoteFile With {.Url = WebHelper.HuggingFaceUrl(repo, hit.Name), .FileName = Path.GetFileName(hit.Name), .Size = hit.Size, .Sha256 = hit.Sha256})
             Return rv
         Next
-        Throw New Exception(Loc.Tr("Could not find TranslateGemma {0} on Hugging Face.", Size))
+        Throw New Exception(Loc.Tr("Could not find {0} on Hugging Face.", Label(Size)))
     End Function
 
     Protected Overrides Function InstallFilesAsync(latest As RemoteVersion, downloaded As List(Of String), ct As CancellationToken) As Task
         LlamaServer.StopAll()
         File.Move(downloaded(0), LocalPath, True)
+        ' An upgrade of the same size (e.g. 12B standard → 12B high quality) replaces the old file.
+        Dim base = GetVariant(Size).Base
+        For Each other In Sizes.Where(Function(x) x.Base = base AndAlso x.Tag <> Size)
+            Dim old = ModelPath(other.Tag)
+            If File.Exists(old) Then
+                Try
+                    File.Delete(old)
+                    Logger.Log($"Removed the replaced model {Path.GetFileName(old)}")
+                Catch ex As Exception
+                    Logger.Log($"Could not remove {Path.GetFileName(old)}: {ex.Message}")
+                End Try
+            End If
+        Next
         Return Task.CompletedTask
     End Function
 End Class

@@ -41,10 +41,18 @@ Public Module HardwareInfo
         End Get
     End Property
 
-    ''' <summary>ollama.com/library/translategemma tag for this PC: 27b (22+ GB), 12b (10+ GB) or 4b.</summary>
+    ''' <summary>
+    ''' Best TranslateGemma variant that fits fully on this GPU (model + context + overhead):
+    ''' the largest size first, then the least compression that still fits.
+    ''' </summary>
     Public Function RecommendedTranslateSize() As String
-        If Gpu.VramGB >= VramFor27B Then Return "27b"
-        If Gpu.VramGB >= VramFor12B Then Return "12b"
+        Dim gb = Gpu.VramGB
+        If gb >= 28 Then Return "27b-q6"
+        If gb >= VramFor27B Then Return "27b"
+        If gb >= 18 Then Return "12b-q8"
+        If gb >= 13 Then Return "12b-q6"
+        If gb >= VramFor12B Then Return "12b"
+        If gb >= 6 Then Return "4b-q8"
         Return "4b"
     End Function
 

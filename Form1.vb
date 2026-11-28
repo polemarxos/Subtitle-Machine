@@ -96,7 +96,7 @@ Public Class Form1
             Loc.Tr("Unticked (normal): Movie.el.srt is left as it is and the file is skipped – fast, nothing is lost.") & vbCrLf &
             Loc.Tr("Ticked: everything is made again from the start and the old files are replaced.") & vbCrLf & vbCrLf &
             Loc.Tr("Tick it after changing the AI model, the glossary or the Whisper model, or when a result was bad."))
-        toolTip.SetToolTip(cmbModel, Loc.Tr("Google TranslateGemma, running locally with llama.cpp.") & vbCrLf & Loc.Tr("Automatic chooses the size that fits your graphics card.") & vbCrLf & Loc.Tr("✓ = already downloaded"))
+        toolTip.SetToolTip(cmbModel, Loc.Tr("Google TranslateGemma, running locally with llama.cpp.") & vbCrLf & Loc.Tr("Automatic chooses the size that fits your graphics card.") & vbCrLf & Loc.Tr("(better) and (best) are less compressed: more accurate, larger, need more GPU memory.") & vbCrLf & Loc.Tr("✓ = already downloaded"))
         toolTip.SetToolTip(cmbSubSource, Loc.Tr("Embedded: use subtitles inside the video (text, or image subtitles read with OCR).") & vbCrLf &
                                          Loc.Tr("Audio: always create the subtitles from the speech with Whisper."))
         toolTip.SetToolTip(cmbMode, Loc.Tr("Only sync: add subtitle files (or the videos next to them) – their timing is matched to the speech of the video. Nothing is translated.") & vbCrLf &
@@ -143,10 +143,10 @@ Public Class Form1
         _loadingUi = True
         cmbModel.Items.Clear()
         Dim rec = HardwareInfo.RecommendedTranslateSize()
-        Dim recInfo = TranslateModelComponent.Sizes.First(Function(x) x.Tag = rec)
-        cmbModel.Items.Add(New ModelChoice With {.Size = "auto", .Caption = Loc.Tr("Automatic – TranslateGemma {0} – {1}, {2}{3}", rec.ToUpperInvariant(), recInfo.Download, recInfo.Vram, Downloaded(rec))})
+        Dim recInfo = TranslateModelComponent.GetVariant(rec)
+        cmbModel.Items.Add(New ModelChoice With {.Size = "auto", .Caption = Loc.Tr("Automatic – {0} – {1}{2}", TranslateModelComponent.Label(rec), recInfo.Download, Downloaded(rec))})
         For Each m In TranslateModelComponent.Sizes
-            cmbModel.Items.Add(New ModelChoice With {.Size = m.Tag, .Caption = Loc.Tr("TranslateGemma {0} – {1}, {2}{3}", m.Tag.ToUpperInvariant(), m.Download, m.Vram, Downloaded(m.Tag))})
+            cmbModel.Items.Add(New ModelChoice With {.Size = m.Tag, .Caption = $"{TranslateModelComponent.Label(m.Tag)} – {m.Download}{Downloaded(m.Tag)}"})
         Next
         cmbModel.SelectedItem = If(cmbModel.Items.Cast(Of ModelChoice)().FirstOrDefault(Function(c) c.Size = _settings.TranslateModelSize), cmbModel.Items(0))
         _loadingUi = False
@@ -225,7 +225,7 @@ Public Class Form1
         _settings.TranslateModelSize = c.Size
         _settings.Save()
         If Not New TranslateModelComponent(_settings).IsInstalled() Then
-            lblStatus.Text = Loc.Tr("TranslateGemma {0} is not downloaded yet – it will be offered when you press Start.", _settings.EffectiveModelSize().ToUpperInvariant())
+            lblStatus.Text = Loc.Tr("{0} is not downloaded yet – it will be offered when you press Start.", TranslateModelComponent.Label(_settings.EffectiveModelSize()))
         End If
         If c.Size = "27b" AndAlso HardwareInfo.Gpu.VramGB < HardwareInfo.VramFor27B OrElse
            c.Size = "12b" AndAlso HardwareInfo.Gpu.VramGB < HardwareInfo.VramFor12B Then

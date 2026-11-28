@@ -89,6 +89,8 @@ Public Class LanguageAndSettingsTests
     <InlineData("4b")>
     <InlineData("12b")>
     <InlineData("27b")>
+    <InlineData("12b-q6")>
+    <InlineData("4b-q8")>
     Public Sub EffectiveModelSize_RespectsManualChoice(size As String)
         Assert.Equal(size, New AppSettings With {.TranslateModelSize = size}.EffectiveModelSize())
     End Sub
@@ -733,5 +735,54 @@ Public Class LoggerTests
         End Try
         Assert.False(New AppSettings().WriteLog)
         Assert.False(New AppSettings().AutoSyncSubtitles)
+    End Sub
+End Class
+
+Public Class SentenceGroupTests
+    Private Shared Function T(n As Integer) As List(Of (Start As Double, [End] As Double))
+        Return Enumerable.Range(0, n).Select(Function(i) (Start:=i * 3.0, [End]:=i * 3.0 + 2.5)).ToList()
+    End Function
+
+    <Theory>
+    <InlineData("I told him that", "he should leave.", True)>
+    <InlineData("I think...", "...that's right.", True)>
+    <InlineData("I think...", "that's right.", True)>
+    <InlineData("I think...", "What?", False)>
+    <InlineData("Where are you?", "here.", False)>
+    <InlineData("- Hi, John", "- Hello.", False)>
+    <InlineData("<i>We go to</i>", "<i>the sea.</i>", False)>
+    <InlineData("He said,", "come here.", True)>
+    Public Sub Continues_DetectsSentencesOverSeveralCues(a As String, b As String, expected As Boolean)
+        Assert.Equal(expected, SentenceGroups.Continues(a, b))
+    End Sub
+
+    <Fact>
+    Public Sub Build_JoinsUpToThreeCuesAndRespectsGaps()
+        Dim texts = New List(Of String) From {"I told him", "that he", "should really", "leave now.", "Okay.", "But then", "nothing."}
+        Dim times = T(7)
+        times(6) = (Start:=60.0, [End]:=62.0) ' long pause before the last cue
+        Dim g = SentenceGroups.Build(texts, Enumerable.Range(0, 7).ToList(), times, True)
+        Assert.Equal({0, 1, 2}, g(0).Cues)              ' at most three cues
+        Assert.Equal("I told him that he should really", g(0).Text)
+        Assert.Equal({3}, g(1).Cues)
+        Assert.Equal({4}, g(2).Cues)
+        Assert.Equal({5}, g(3).Cues)                    ' 60 s gap: not joined
+        Assert.Equal(7, SentenceGroups.Build(texts, Enumerable.Range(0, 7).ToList(), times, False).Count)
+    End Sub
+
+    <Fact>
+    Public Sub Build_RemovesContinuationDots()
+        Dim g = SentenceGroups.Build({"I think...", "...that's right."}, {0, 1}, T(2), True)
+        Assert.Equal("I think that's right.", g.Single().Text)
+    End Sub
+
+    <Fact>
+    Public Sub SplitBack_KeepsProportionsAndPrefersPunctuation()
+        Dim parts = SentenceGroups.SplitBack("Του είπα ότι, αν θέλει, πρέπει να φύγει αμέσως από εδώ.", {15, 20})
+        Assert.Equal(2, parts.Count)
+        Assert.Equal("Του είπα ότι, αν θέλει,", parts(0))
+        Assert.Equal("πρέπει να φύγει αμέσως από εδώ.", parts(1))
+        Assert.Null(SentenceGroups.SplitBack("Ναι.", {5, 5}))   ' too few words → translate separately
+        Assert.Equal(3, SentenceGroups.SplitBack("ένα δύο τρία τέσσερα πέντε", {1, 1, 1}).Count)
     End Sub
 End Class

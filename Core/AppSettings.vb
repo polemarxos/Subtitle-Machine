@@ -116,7 +116,7 @@ Public Class AppSettings
             TranscribeLanguage = If(src IsNot Nothing, src.Code, "auto")
         End If
         If Not {"auto", "embedded", "audio"}.Contains(SubtitleSource) Then SubtitleSource = "auto"
-        If Not {"auto", "4b", "12b", "27b"}.Contains(If(TranslateModelSize, "").ToLowerInvariant()) Then TranslateModelSize = "auto"
+        If TranslateModelSize <> "auto" AndAlso Not TranslateModelComponent.IsKnownTag(If(TranslateModelSize, "").ToLowerInvariant()) Then TranslateModelSize = "auto"
         If Not {"auto", "cuda", "vulkan", "cpu"}.Contains(If(GpuBackend, "").ToLowerInvariant()) Then GpuBackend = "auto"
         If String.IsNullOrWhiteSpace(WhisperModel) Then WhisperModel = "large-v3-turbo"
         If MaxLineLength < 20 OrElse MaxLineLength > 80 Then MaxLineLength = 42
@@ -138,10 +138,10 @@ Public Class AppSettings
         Return TargetLanguages.Select(Function(c) Languages.Find(c)).Where(Function(l) l IsNot Nothing).ToList()
     End Function
 
-    ''' <summary>Resolves "auto" to 4b/12b/27b using the detected VRAM.</summary>
+    ''' <summary>Resolves "auto" to a TranslateGemma variant ("12b-q6" …) using the detected VRAM.</summary>
     Public Function EffectiveModelSize() As String
         Dim s = If(TranslateModelSize, "auto").ToLowerInvariant()
-        If s = "4b" OrElse s = "12b" OrElse s = "27b" Then Return s
+        If TranslateModelComponent.IsKnownTag(s) Then Return s
         Return HardwareInfo.RecommendedTranslateSize()
     End Function
 

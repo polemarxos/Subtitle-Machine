@@ -37,7 +37,9 @@ Public Class SubtitlePipeline
     Public Shared Property OcrFactory As Func(Of LanguageInfo, IOcrEngine)
 
     ''' <summary>How many subtitle lines are sent together for context.</summary>
-    Public Const ContextBatchSize As Integer = 4
+    Public Const ContextBatchSize As Integer = 8
+    ''' <summary>How many sentences before a group are sent along as context (their translation is not used).</summary>
+    Public Const ContextLines As Integer = 2
 
     Private ReadOnly _s As AppSettings
     Private ReadOnly _translator As ITranslator
@@ -409,12 +411,10 @@ Public Class SubtitlePipeline
         Dim todo = Enumerable.Range(0, cues.Count).Where(Function(i) texts(i).Any(AddressOf Char.IsLetter)).ToList()
         done = total - todo.Count
 
-        ' Groups of consecutive cues (context) or single cues.
-        Dim size = If(_s.ContextTranslation, ContextBatchSize, 1)
         Dim results = CType(texts.Clone(), String())
 
         ' Resume: lines finished in an earlier, interrupted run are taken from the progress file.
-        Dim progress = TranslationProgress.Open(outputSrt, inputSrt, target, _translator.DisplayName & If(_s.ContextTranslation, "|ctx", ""))
+        Dim progress = TranslationProgress.Open(outputSrt, inputSrt, target, _translator.DisplayName & If(_s.ContextTranslation, "|ctx2", ""))
         For Each kv In progress.Done
             If kv.Key >= 0 AndAlso kv.Key < results.Length Then results(kv.Key) = kv.Value
         Next
@@ -424,22 +424,42 @@ Public Class SubtitlePipeline
             done = total - todo.Count
             onProgress(done, total)
         End If
-        Dim groups = todo.Select(Function(idx, n) (idx, n \ size)).GroupBy(Function(x) x.Item2).Select(Function(g) g.Select(Function(x) x.idx).ToList()).ToList()
+        ' Sentences split over several cues are joined (context translation on); groups of sentences are
+        ' translated together, with the sentences just before them as context.
+        Dim times = cues.Select(Function(c)
+                                    Dim s As TimeSpan, e As TimeSpan
+                                    If SubtitleFormatter.TryParseTiming(c.Timing, s, e) Then Return (s.TotalSeconds, e.TotalSeconds)
+                                    Return (0.0, 0.0)
+                                End Function).Select(Function(x) (Start:=x.Item1, [End]:=x.Item2)).ToList()
+        Dim sentences = SentenceGroups.Build(texts, todo, times, _s.ContextTranslation)
+        Dim size = If(_s.ContextTranslation, ContextBatchSize, 1)
+        Dim batches As New List(Of (Items As List(Of SentenceGroups.Group), Context As List(Of String)))
+        For b = 0 To sentences.Count - 1 Step size
+            Dim items = sentences.Skip(b).Take(size).ToList()
+            Dim ctx = If(_s.ContextTranslation, sentences.Skip(Math.Max(0, b - ContextLines)).Take(b - Math.Max(0, b - ContextLines)).Select(Function(g) g.Text).ToList(), New List(Of String))
+            batches.Add((items, ctx))
+        Next
         Dim sem As New SemaphoreSlim(Math.Max(1, _translator.MaxParallel))
 
-        Dim work = groups.Select(Async Function(g)
-                                     Await sem.WaitAsync(ct)
-                                     Try
-                                         Dim translated = Await TranslateGroupAsync(g.Select(Function(i) texts(i)).ToList(), sourceLang, target, ct)
-                                         For k = 0 To g.Count - 1
-                                             results(g(k)) = translated(k)
-                                             progress.Add(g(k), translated(k))
-                                         Next
-                                     Finally
-                                         sem.Release()
-                                     End Try
-                                     onProgress(Interlocked.Add(done, g.Count), total)
-                                 End Function).ToList()
+        Dim work = batches.Select(Async Function(batch)
+                                      Await sem.WaitAsync(ct)
+                                      Dim count = 0
+                                      Try
+                                          Dim translated = Await TranslateGroupAsync(batch.Items.Select(Function(g) g.Text).ToList(), sourceLang, target, ct, batch.Context)
+                                          For k = 0 To batch.Items.Count - 1
+                                              Dim g = batch.Items(k)
+                                              Dim parts = Await SplitSentenceAsync(g, translated(k), texts, sourceLang, target, ct)
+                                              For p = 0 To g.Cues.Count - 1
+                                                  results(g.Cues(p)) = parts(p)
+                                                  progress.Add(g.Cues(p), parts(p))
+                                              Next
+                                              count += g.Cues.Count
+                                          Next
+                                      Finally
+                                          sem.Release()
+                                      End Try
+                                      onProgress(Interlocked.Add(done, count), total)
+                                  End Function).ToList()
         Try
             Await Task.WhenAll(work)
         Finally
@@ -455,19 +475,27 @@ Public Class SubtitlePipeline
         progress.Complete()
     End Function
 
-    ''' <summary>Translates several lines together; falls back to one-by-one if the model breaks the numbering.</summary>
-    Private Async Function TranslateGroupAsync(lines As List(Of String), sourceLang As LanguageInfo, target As LanguageInfo, ct As CancellationToken) As Task(Of List(Of String))
-        If lines.Count > 1 Then
+    ''' <summary>
+    ''' Translates several lines together, optionally after some context lines (sent along so the model sees what
+    ''' came before; their translation is dropped). If the model breaks the numbering: again without context,
+    ''' then one by one.
+    ''' </summary>
+    Private Async Function TranslateGroupAsync(lines As List(Of String), sourceLang As LanguageInfo, target As LanguageInfo, ct As CancellationToken,
+                                               Optional context As List(Of String) = Nothing) As Task(Of List(Of String))
+        Dim ctxCount = If(context Is Nothing, 0, context.Count)
+        If lines.Count > 1 OrElse ctxCount > 0 Then
             Try
-                Dim joined = TranslationPrompt.JoinBatch(lines)
+                Dim all = If(context, New List(Of String)).Concat(lines).ToList()
+                Dim joined = TranslationPrompt.JoinBatch(all)
                 Dim terms = _glossary.ForText(joined, target)
                 Dim raw = Await WithRetryAsync(Function() _translator.TranslateAsync(joined, sourceLang, target, ct, terms), ct)
-                Dim split = TranslationPrompt.SplitBatch(raw, lines.Count)
-                If split IsNot Nothing Then Return split
-                Logger.Log("Context batch mismatch – translating these lines one by one.")
+                Dim split = TranslationPrompt.SplitBatch(raw, all.Count)
+                If split IsNot Nothing Then Return split.Skip(ctxCount).ToList()
+                Logger.Log(If(ctxCount > 0, "Context batch mismatch – trying without the context lines.", "Context batch mismatch – translating these lines one by one."))
             Catch ex As HttpRequestException
                 Logger.Log("Context batch failed: " & ex.Message)
             End Try
+            If ctxCount > 0 Then Return Await TranslateGroupAsync(lines, sourceLang, target, ct, Nothing)
         End If
         Dim result As New List(Of String)
         For Each l In lines
@@ -480,6 +508,17 @@ Public Class SubtitlePipeline
             result.Add(TranslationPrompt.Clean(raw, l))
         Next
         Return result
+    End Function
+
+    ''' <summary>A joined sentence's translation split back over its cues; if that is not possible, the cues are translated on their own.</summary>
+    Private Async Function SplitSentenceAsync(g As SentenceGroups.Group, translation As String, texts As String(), sourceLang As LanguageInfo, target As LanguageInfo, ct As CancellationToken) As Task(Of List(Of String))
+        If g.Cues.Count = 1 Then Return New List(Of String) From {translation}
+        Dim parts = SentenceGroups.SplitBack(translation, g.Cues.Select(Function(c) texts(c).Length).ToList())
+        If parts Is Nothing Then
+            Logger.Log("Could not split a joined sentence back – translating its lines separately.")
+            parts = Await TranslateGroupAsync(g.Cues.Select(Function(c) texts(c)).ToList(), sourceLang, target, ct)
+        End If
+        Return parts.Select(Function(p) SubtitleFormatter.Wrap(p, _s.MaxLineLength)).ToList()
     End Function
 
     Private Shared Async Function WithRetryAsync(action As Func(Of Task(Of String)), ct As CancellationToken) As Task(Of String)
