@@ -648,9 +648,9 @@ Public Class SubtitlePipeline
     Private Async Function TranscribeAsync(mediaPath As String, audio As StreamInfo, report As Action(Of String, Double), ct As CancellationToken) As Task(Of Tuple(Of String, LanguageInfo))
         Dim name = Path.GetFileName(mediaPath)
         Dim whisperExe = WhisperEngineComponent.FindExe()
-        If whisperExe Is Nothing Then Throw New Exception(Loc.Tr("whisper.cpp is not installed. Open 'Components'."))
+        If whisperExe Is Nothing Then Throw New Exception(Loc.Tr("whisper.cpp is not installed. Open Components & settings."))
         Dim model = WhisperModelComponent.ModelPath(_s.WhisperModel)
-        If Not File.Exists(model) Then Throw New Exception(Loc.Tr("Whisper model '{0}' is not downloaded. Open 'Components'.", _s.WhisperModel))
+        If Not File.Exists(model) Then Throw New Exception(Loc.Tr("Whisper model '{0}' is not downloaded. Open Components & settings.", _s.WhisperModel))
 
         Dim tempDir = Path.Combine(Path.GetTempPath(), "subtitle_machine_" & Guid.NewGuid().ToString("N"))
         Directory.CreateDirectory(tempDir)

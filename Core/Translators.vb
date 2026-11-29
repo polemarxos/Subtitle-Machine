@@ -171,7 +171,7 @@ Public Class LlamaTranslator
         If _process IsNot Nothing AndAlso Not _process.HasExited Then Return
 
         Dim exe = LlamaEngineComponent.FindExe()
-        If exe Is Nothing Then Throw New Exception(Loc.Tr("llama.cpp is not installed. Open 'Components' and install it."))
+        If exe Is Nothing Then Throw New Exception(Loc.Tr("llama.cpp is not installed. Open Components & settings and install it."))
         Dim model = New TranslateModelComponent(_settings).LocalPath
         If Not File.Exists(model) Then Throw New Exception(Loc.Tr("{0} is not downloaded. Open Components & settings.", TranslateModelComponent.Label(_settings.EffectiveModelSize())))
 
@@ -179,7 +179,9 @@ Public Class LlamaTranslator
         _baseUrl = $"http://127.0.0.1:{port}"
         Dim parallel = MaxParallel
         ' 4096 tokens per slot: enough for a context batch of several lines.
-        Dim args = $"-m ""{model}"" --host 127.0.0.1 --port {port} -c {4096 * parallel} -np {parallel} -ngl {GpuLayers(model)}"
+        Dim layers = GpuLayers(model)
+        Dim args = $"-m ""{model}"" --host 127.0.0.1 --port {port} -c {4096 * parallel} -np {parallel} -ngl {layers}"
+        Dim fullyOnGpu = layers >= 999
 
         progress?.Report(New StatusUpdate(Loc.Tr("Loading {0}…", DisplayName)))
         Logger.Log("Starting llama-server " & args)
@@ -188,6 +190,15 @@ Public Class LlamaTranslator
             .RedirectStandardOutput = True, .RedirectStandardError = True,
             .WorkingDirectory = Path.GetDirectoryName(exe)
         }
+        If fullyOnGpu Then
+            ' By default llama.cpp keeps the whole model file mapped in RAM (several GB of "used" memory).
+            ' When the model is completely on the GPU that copy is not needed, so it is loaded straight into VRAM.
+            ' Environment variables instead of options: a llama.cpp build ignores the one it does not know
+            ' (older builds: LLAMA_ARG_NO_MMAP, newer builds: LLAMA_ARG_LOAD_MODE), an unknown option would stop it.
+            ' With part of the model on the CPU the mapping is kept – the CPU part works from it.
+            psi.Environment("LLAMA_ARG_NO_MMAP") = "1"
+            psi.Environment("LLAMA_ARG_LOAD_MODE") = "none"
+        End If
         _process = New Process With {.StartInfo = psi}
         AddHandler _process.ErrorDataReceived, AddressOf OnServerOutput
         AddHandler _process.OutputDataReceived, AddressOf OnServerOutput
