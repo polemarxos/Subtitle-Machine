@@ -12,6 +12,8 @@ It can also **sync downloaded subtitles to the video** (offset, frame-rate drift
 
 Everything it needs is **downloaded automatically from the official sources** and can be **updated from inside the app**. The app **updates itself** from GitHub Releases.
 
+![Subtitle Machine – main window](docs/screenshots/main-window.png)
+
 ## Quick start
 
 1. Download `SubtitleMachine-standalone.exe` from [Releases](../../releases) and put it in a folder of its own (e.g. `C:\Tools\Subtitle Machine`).
@@ -90,9 +92,11 @@ Downloads resume after interruptions and are verified with SHA-256.
 If the newest whisper.cpp / llama.cpp release has no Windows build, the newest release that has one is used.
 **Components & settings** shows the installed and latest versions and installs updates; only missing components and components with an update are ticked.
 
+![Components & settings](docs/screenshots/components-and-settings.png)
+
 ### TranslateGemma: which model?
 
-*Automatic* picks the most accurate model that fits completely in your graphics card's memory. "light", "plus", "better" and "best" are more or less compressed versions of the same model (Q3_K_M, Q5_K_M, Q6_K, Q8_0; the plain name is Q4_K_M): less compression translates more accurately but is larger. A larger model with a bit more compression beats a smaller one, so 8 GB cards get 12B light instead of 4B. When the model only just fits, fewer lines are translated at the same time so that it stays completely on the graphics card.
+*Automatic* picks the most accurate model that fits completely in your graphics card's memory. "light", "plus", "better" and "best" are more or less compressed versions of the same model (Q3_K_M, Q5_K_M, Q6_K, Q8_0; the plain name is Q4_K_M): less compression translates more accurately but is larger. A larger model with a bit more compression beats a smaller one, so 8 GB cards get 12B light instead of 4B. When the model only just fits, fewer lines are translated at the same time so that it stays completely on the graphics card. A model that fits completely is loaded straight into the graphics card's memory, so it does not also take up several GB of normal RAM.
 
 | GPU memory | Automatic choice | Download |
 |---|---|---|

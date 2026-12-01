@@ -75,7 +75,7 @@ Public Class ComponentsForm
 
         lblHardware.SetBounds(12, 10, 756, 36)
         lblHardware.Text = Loc.Tr("Detected GPU: {0}", HardwareInfo.Gpu) & vbCrLf &
-                           Loc.Tr("Recommended: TranslateGemma {0} with {1} acceleration", HardwareInfo.RecommendedTranslateSize().ToUpperInvariant(), HardwareInfo.RecommendedGpuBackend().ToUpperInvariant())
+                           Loc.Tr("Recommended: {0} with {1} acceleration", TranslateModelComponent.Label(HardwareInfo.RecommendedTranslateSize()), HardwareInfo.RecommendedGpuBackend().ToUpperInvariant())
 
         lv.SetBounds(12, 52, 756, 170)
         lv.View = View.Details

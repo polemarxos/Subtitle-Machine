@@ -236,7 +236,7 @@ Friend NotInheritable Class GreekStrings
         {"Re-translated {0} line(s) – remember to save.", "Μεταφράστηκαν ξανά {0} γραμμές – μην ξεχάσετε την αποθήκευση."},
         {"Read image subtitles (PGS / VobSub) with Windows OCR", "Ανάγνωση υποτίτλων-εικόνων (PGS/VobSub) με OCR"},
         {"Ready", "Έτοιμο"},
-        {"Recommended: TranslateGemma {0} with {1} acceleration", "Προτείνεται: TranslateGemma {0} με επιτάχυνση {1}"},
+        {"Recommended: {0} with {1} acceleration", "Προτείνεται: {0} με επιτάχυνση {1}"},
         {"Redo files that are already finished", "Επανάληψη για αρχεία που έχουν ήδη γίνει"},
         {"Remove", "Αφαίρεση"},
         {"Remove from list", "Αφαίρεση από τη λίστα"},
