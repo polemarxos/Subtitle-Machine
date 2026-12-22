@@ -16,7 +16,7 @@ Everything it needs is **downloaded automatically from the official sources** an
 
 ## Quick start
 
-1. Download `SubtitleMachine-standalone.exe` from [Releases](../../releases) and put it in a folder of its own (e.g. `C:\Tools\Subtitle Machine`).
+1. Download `SubtitleMachine-Setup-x.y.z.exe` from [Releases](../../releases) and run it (only for you, no administrator needed). Or take `SubtitleMachine-standalone.exe` and put it in a folder of its own (e.g. `C:\Tools\Subtitle Machine`).
 2. Start it. On the first start it offers to download FFmpeg, Whisper, llama.cpp and the translation model that suits your graphics card.
 3. Drag videos, audio files or `.srt` files (or whole folders) into the window, choose *Translate to*, press **Start**.
 
@@ -68,10 +68,11 @@ From [Releases](../../releases):
 
 | File | |
 |---|---|
-| `SubtitleMachine-standalone.exe` | Works on any Windows 10/11 x64 PC, nothing else to install |
+| `SubtitleMachine-Setup-x.y.z.exe` | Installer (recommended): own folder, Start menu entry, uninstall from Windows Settings. Contains the standalone edition |
+| `SubtitleMachine-standalone.exe` | Works on any Windows 10/11 x64 PC, nothing else to install. Put it in a folder of its own |
 | `SubtitleMachine.exe` | Smaller; needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) |
 
-Each edition updates itself with the newest file of the same edition.
+Each edition updates itself with the newest file of the same edition (an installed copy uses the standalone file).
 
 **"Windows protected your PC"?** The exe is not code-signed, so Windows SmartScreen warns about it the first time it is downloaded with a browser. Click *More info → Run anyway* (once), or right-click the exe → *Properties* → tick *Unblock*. Updates installed by the app itself are not affected.
 

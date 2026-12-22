@@ -97,6 +97,20 @@ jobs:
             if ($sig.Status -ne 'Valid') { throw "$($_.Name) is not signed correctly" }
           }
 
+      # Installer: puts the standalone edition in its own folder (only for the user by default, no admin).
+      # The installed copy updates itself with SubtitleMachine-standalone.exe, like the portable one.
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $v = "${{ steps.ver.outputs.version }}"
+          New-Item -ItemType Directory -Force setupsrc | Out-Null
+          Copy-Item dist/SubtitleMachine-standalone.exe setupsrc/SubtitleMachine.exe
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc "/DAppVersion=$v" "/DSourceDir=$PWD\setupsrc" installer/SubtitleMachine.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+          Get-ChildItem dist | Format-Table Name, Length
+
       # A tag like v1.3.0, a release created on github.com, or "Run workflow" publishes the exes;
       # running copies of the app update themselves from the newest release.
       - name: Create / update release
@@ -111,6 +125,7 @@ jobs:
           generate_release_notes: true
           body: |
             **Which file?**
+            - `SubtitleMachine-Setup-${{ steps.ver.outputs.version }}.exe` – installer (recommended): own folder, Start menu, uninstall; no administrator needed.
             - `SubtitleMachine-standalone.exe` – works on any Windows 10/11 x64 PC, nothing else to install.
             - `SubtitleMachine.exe` – smaller; needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
 
